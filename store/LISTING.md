@@ -19,18 +19,11 @@ Package: `com.vishwajit.cannonballtowertumble` (permanent after the first upload
 
 ## 2. Signing
 
-Create an upload key and back it up with its password:
-
-```sh
-mkdir -p ~/.cannonball-signing
-keytool -genkeypair -keystore ~/.cannonball-signing/release.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
-```
-
-Then create `~/.cannonball-signing/keystore.properties` with `storeFile` (absolute path), `storePassword`, `keyAlias` and `keyPassword`. Without it the bundle is unsigned and Play rejects it.
+Run `tools/signed_bundle.sh`. The first run creates the upload key in `~/.cannonball-signing`; back up that whole folder. Every run builds the signed bundle.
 
 ## 3. Build and upload
 
-Raise `versionCode` in `app/build.gradle.kts` for every upload after the first, then run `./gradlew bundleRelease`. Upload `app/build/outputs/bundle/release/app-release.aab`, starting with internal testing.
+Raise `versionCode` in `app/build.gradle.kts` for every upload after the first, then run `tools/signed_bundle.sh`. Upload `app/build/outputs/bundle/release/app-release.aab`, starting with internal testing.
 
 ## 4. Play Console answers
 
