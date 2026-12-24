@@ -13,22 +13,26 @@ import com.google.android.ump.*;
  * AdMob behind Google's consent form (UMP). Nothing is requested until consent allows it.
  * Banner: on the menus, the pause card and the win card. Never in play, where the whole screen is
  * for aiming and the boosters sit at the bottom, so a banner would collect accidental taps.
- * Interstitial: leaving the win card, after every second win and at least a minute after any full-screen ad.
+ * Interstitial: leaving the win card, from level 3, after every second win and at least a minute after any full-screen ad.
  * Rewarded: only when the player picks a button that says "Watch ad".
  * App open: on coming back to the game after a break. Never while a level is in play.
+ * Remote Config can switch each format off and change the limits; the defaults are the values here.
  */
 final class Ads {
     private final MainActivity activity;
     private final ConsentInformation consent;
-    private static final int WINS_PER_AD=2;
-    private static final long GAP_MS=60_000,AWAY_MS=30_000,APP_OPEN_LIFE_MS=4*60*60_000;
+    private static long winsPerAd(){return Cloud.number("interstitial_every_n_levels",2,1);}
+    private static long firstLevel(){return Cloud.number("interstitial_first_level",3,1);}
+    private static long gapMs(){return Cloud.number("interstitial_min_gap_sec",60,30)*1000;}
+    private static long awayMs(){return Cloud.number("app_open_away_sec",30,10)*1000;}
+    private static final long APP_OPEN_LIFE_MS=4*60*60_000;
     private boolean initialising,initialised,showing,loading,rewardedLoading,appOpenLoading;
     private RewardedAd rewarded;
     private AppOpenAd appOpen;
     private final FrameLayout root;
     private AdView banner;
     private boolean bannerLoaded;
-    private long appOpenAt,leftAt,lastClosed=-GAP_MS;
+    private long appOpenAt,leftAt,lastClosed;
     int wins; // Since the last interstitial.
     private InterstitialAd interstitial;
 
@@ -42,6 +46,7 @@ final class Ads {
                     android.util.Log.w("Ads","Consent: "+error.getErrorCode()+" "+error.getMessage());
                     refresh();
                 });
+        Cloud.start(activity,()->{place();loadAll();});
         refresh(); // Consent from an earlier session may already allow ads.
     }
     boolean privacyOptionsRequired(){
@@ -51,7 +56,10 @@ final class Ads {
         UserMessagingPlatform.showPrivacyOptionsForm(activity,error->refresh());
     }
     private void refresh(){
-        if(initialising || !consent.canRequestAds()) return;
+        if(!consent.canRequestAds()) return;
+        Cloud.consentSettled(consent.getPrivacyOptionsRequirementStatus()!=
+                ConsentInformation.PrivacyOptionsRequirementStatus.NOT_REQUIRED);
+        if(initialising) return;
         initialising=true;
         MobileAds.setRequestConfiguration(new RequestConfiguration.Builder()
                 .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG).build());
@@ -59,12 +67,12 @@ final class Ads {
         new Thread(()->MobileAds.initialize(activity,status->activity.runOnUiThread(()->{
             if(activity.isDestroyed()) return;
             initialised=true;
-            loadBanner();
             loadAll();
         })),"Ads init").start();
     }
 
     private void loadBanner(){
+        if(!initialised || banner!=null || !Cloud.on("banner_menu_enabled") || activity.isDestroyed()) return;
         var metrics=activity.getResources().getDisplayMetrics();
         // Deprecated, but still the standard-height anchored banner; its replacement is much taller.
         @SuppressWarnings("deprecation")
@@ -90,12 +98,13 @@ final class Ads {
     /** Match the banner to the current screen. The home screen gives up that strip so nothing is covered. */
     void place(){
         if(!bannerLoaded) return;
-        boolean visible=activity.home.getVisibility()==View.VISIBLE || activity.game.cardShown();
+        boolean allowed=Cloud.on("banner_menu_enabled");
+        boolean visible=allowed && (activity.home.getVisibility()==View.VISIBLE || activity.game.cardShown());
         banner.setVisibility(visible?View.VISIBLE:View.INVISIBLE);
         if(visible) banner.resume();
         else banner.pause();
         var lp=(FrameLayout.LayoutParams)activity.home.getLayoutParams();
-        int margin=banner.getLayoutParams().height;
+        int margin=allowed?banner.getLayoutParams().height:0;
         if(lp.bottomMargin!=margin){
             lp.bottomMargin=margin;
             activity.home.setLayoutParams(lp);
@@ -106,12 +115,13 @@ final class Ads {
 
     /** Fetch whatever is missing. Cheap to call often; it also recovers from loads that failed offline. */
     private void loadAll(){
+        loadBanner();
         loadInterstitial();
         loadRewarded();
         loadAppOpen();
     }
     private void loadInterstitial(){
-        if(!initialised || loading || interstitial!=null || activity.isDestroyed()) return;
+        if(!initialised || !Cloud.on("interstitial_enabled") || loading || interstitial!=null || activity.isDestroyed()) return;
         loading=true;
         InterstitialAd.load(activity,BuildConfig.ADMOB_INTERSTITIAL_ID,new AdRequest.Builder().build(),
                 new InterstitialAdLoadCallback(){
@@ -129,7 +139,8 @@ final class Ads {
     void between(Runnable next){
         if(showing) return; // A second tap while the ad opens must not run next twice.
         InterstitialAd ad=interstitial;
-        if(ad==null || wins<WINS_PER_AD || SystemClock.elapsedRealtime()-lastClosed<GAP_MS){
+        if(ad==null || !Cloud.on("interstitial_enabled") || wins<winsPerAd() || activity.game.level<firstLevel() ||
+                lastClosed>0 && SystemClock.elapsedRealtime()-lastClosed<gapMs()){
             loadAll();
             next.run();
             return;
@@ -156,7 +167,7 @@ final class Ads {
     }
 
     private void loadRewarded(){
-        if(!initialised || rewardedLoading || rewarded!=null || activity.isDestroyed()) return;
+        if(!initialised || !Cloud.on("rewarded_enabled") || rewardedLoading || rewarded!=null || activity.isDestroyed()) return;
         rewardedLoading=true;
         RewardedAd.load(activity,BuildConfig.ADMOB_REWARDED_ID,new AdRequest.Builder().build(),new RewardedAdLoadCallback(){
             @Override public void onAdLoaded(RewardedAd ad){
@@ -170,7 +181,7 @@ final class Ads {
             }
         });
     }
-    boolean rewardedReady(){return rewarded!=null && !showing;}
+    boolean rewardedReady(){return rewarded!=null && !showing && Cloud.on("rewarded_enabled");}
     /** Run done when the ad closes, with true only if the player watched enough to earn the reward. */
     void reward(java.util.function.Consumer<Boolean> done){
         if(!rewardedReady()) return;
@@ -184,7 +195,7 @@ final class Ads {
 
     private void loadAppOpen(){
         boolean fresh=appOpen!=null && SystemClock.elapsedRealtime()-appOpenAt<APP_OPEN_LIFE_MS;
-        if(BuildConfig.ADMOB_APP_OPEN_ID.isEmpty()) return; // No unit set for this release.
+        if(BuildConfig.ADMOB_APP_OPEN_ID.isEmpty() || !Cloud.on("app_open_enabled")) return; // No unit set for this release.
         if(!initialised || appOpenLoading || fresh || activity.isDestroyed()) return;
         appOpenLoading=true;
         AppOpenAd.load(activity,BuildConfig.ADMOB_APP_OPEN_ID,new AdRequest.Builder().build(),new AppOpenAd.AppOpenAdLoadCallback(){
@@ -203,9 +214,9 @@ final class Ads {
     /** Back on screen. The game is paused by now, so an ad here interrupts nothing. */
     void started(){
         long now=SystemClock.elapsedRealtime();
-        boolean back=leftAt>0 && now-leftAt>=AWAY_MS;
+        boolean back=leftAt>0 && now-leftAt>=awayMs();
         leftAt=0;
-        if(!back || showing) return;
+        if(!back || showing || !Cloud.on("app_open_enabled")) return;
         if(appOpen==null || now-appOpenAt>=APP_OPEN_LIFE_MS){loadAll();return;}
         AppOpenAd ad=appOpen;
         appOpen=null;

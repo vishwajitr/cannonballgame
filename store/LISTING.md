@@ -1,6 +1,6 @@
 # Google Play release – Cannon Ball Tower Tumble
 
-Package: `com.vishwajit.cannonballtowertumble` (permanent after the first upload)
+Package: `com.vishwajit.cannontumble` (permanent after the first upload)
 
 ## 1. AdMob
 
@@ -15,7 +15,7 @@ Package: `com.vishwajit.cannonballtowertumble` (permanent after the first upload
    ```
    Without them a release uses Google's test ads and the build prints a warning. Debug builds always use test ads.
 3. Under **Privacy & messaging**, publish a GDPR message for this app. Until one is published AdMob reports a misconfiguration and the release shows no ads to anyone.
-4. Check that the developer website in the Play listing serves `app-ads.txt`.
+4. Set the developer website in the Play listing to `https://vihagames.github.io`, which serves `app-ads.txt`.
 
 ## 2. Signing
 
@@ -28,10 +28,12 @@ Raise `versionCode` in `app/build.gradle.kts` for every upload after the first, 
 ## 4. Play Console answers
 
 - **Contains ads:** Yes. **In-app purchases:** No. **Category:** Game, Casual.
-- **Privacy policy:** host `PRIVACY.md` at a public URL.
+- **Privacy policy:** `https://vihagames.github.io/cannon-ball-privacy.html`. Update that page whenever `PRIVACY.md` changes.
 - **Target audience:** 13 and over. Including younger children brings in the Families policy and its ad rules.
 - **Advertising ID:** Yes, for advertising.
-- **Data safety:** collected and shared by the AdMob SDK for advertising: device or other IDs, approximate location, app interactions, diagnostics. Encrypted in transit. Check against Google's current AdMob data disclosure.
+- **Data safety:** encrypted in transit. Check against Google's current AdMob and Firebase data disclosures.
+  - AdMob, collected and shared, for advertising: device or other IDs, approximate location, app interactions, diagnostics.
+  - Firebase, collected, for analytics: app interactions, approximate location, crash logs, diagnostics, device or other IDs.
 
 ## Listing text
 

@@ -4,6 +4,14 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Firebase needs app/google-services.json, which is kept out of git. Without it the game runs with Firebase off.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+    // The battery test has its own application id, which Firebase does not know.
+    tasks.matching { it.name == "processBenchmarkGoogleServices" }.configureEach { enabled = false }
+}
+
 // Release signing: ~/.cannonball-signing/keystore.properties (storeFile, storePassword, keyAlias, keyPassword).
 // Without it the release build is left unsigned.
 val keystoreProps = Properties().apply {
@@ -34,12 +42,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.vishwajit.cannonballtowertumble"
+        applicationId = "com.vishwajit.cannontumble" // Fixed by the Play and Firebase apps; the code package keeps its older name.
         minSdk = 29
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
+        manifestPlaceholders["crashReports"] = "false"
         manifestPlaceholders["admobAppId"] = testAds.getValue("APP_ID")
         adUnits.forEach { buildConfigField("String", "ADMOB_$it", "\"${testAds[it]}\"") }
 
@@ -62,6 +71,7 @@ android {
             matchingFallbacks += "debug"
         }
         release {
+            manifestPlaceholders["crashReports"] = "true"
             manifestPlaceholders["admobAppId"] = releaseAds.getValue("APP_ID")
             adUnits.forEach { buildConfigField("String", "ADMOB_$it", "\"${releaseAds[it]}\"") }
             signingConfig = signingConfigs.findByName("release")
@@ -76,6 +86,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 }
+
+// Only two template tests are Kotlin. Firebase ships newer Kotlin metadata than the compiler in AGP accepts.
+kotlin { compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") } }
 
 // Shipping test ad ids would earn nothing, so say so when a release is built with them.
 tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
@@ -94,6 +107,10 @@ dependencies {
     implementation(libs.play.services.ads)
     implementation(libs.ump)
     implementation(libs.play.review)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.config)
+    implementation(libs.firebase.crashlytics)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

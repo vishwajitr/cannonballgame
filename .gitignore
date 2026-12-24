@@ -13,6 +13,9 @@ local.properties
 /first-shot-timings.csv
 /benchmark/*.csv
 
+# Firebase config
+google-services.json
+
 # Signing credentials
 *.jks
 *.keystore

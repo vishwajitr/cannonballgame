@@ -81,6 +81,8 @@ final class GameView extends View {
         bonusTime=0;
         scene.resize(h,level);
         mode=shots=0;
+        failed=false;
+        Cloud.levelStart(level);
         last=0;
         game=prefs.getInt("gameNumber",1);
         misses.clear();
@@ -151,7 +153,10 @@ final class GameView extends View {
                 for(int i=0;i<rows.length;i++){
                     if(Math.abs(y-retryY(rows,i))>=27) continue;
                     switch(rows[i]){
-                        case MORE_SHOTS: watch(()->tower.shotLimit+=3);break;
+                        case MORE_SHOTS:
+                            int extra=extraShots();
+                            watch(()->tower.shotLimit+=extra);
+                            break;
                         case SKIP: watch(()->{
                             prefs.edit().putInt("level",LevelPlan.afterWin(prefs.getInt("level",1),level)).apply();
                             start(level+1);
@@ -219,8 +224,9 @@ final class GameView extends View {
         }
     }
     final ArrayList<Miss> misses=new ArrayList<>();
-    private static final String MORE_SHOTS="Watch ad: +3 shots",SKIP="Watch ad: skip level",RETRY="Try again",HOME="Home";
+    private static final String MORE_SHOTS="Watch ad: +%d shots",SKIP="Watch ad: skip level",RETRY="Try again",HOME="Home";
     private boolean adReady(){return activity.ads!=null && activity.ads.rewardedReady();}
+    private static int extraShots(){return (int)Math.min(10,Cloud.number("rewarded_extra_balls",3,1));}
     private String[] retryRows(){
         if(!adReady()) return new String[]{RETRY,HOME};
         if(level==LevelPlan.LAST) return new String[]{MORE_SHOTS,RETRY,HOME};
@@ -366,6 +372,7 @@ final class GameView extends View {
                     .putInt("gameNumber",game+1);
             if(level==LevelPlan.LAST) progress.putBoolean("completed",true);
             progress.apply();
+            Cloud.levelEnd(level,true,shots);
             if(activity.ads!=null) activity.ads.wins++;
             play(win,.8f,1);
             confetti.launch(h);
@@ -381,7 +388,7 @@ final class GameView extends View {
     private boolean turning(){
         return tower.rotating && !aiming && finish==0 && !retryVisible();
     }
-    private boolean cardWas;
+    private boolean cardWas,failed;
     /** The pause or win card is up: its buttons are mid-screen and nothing at the bottom can be tapped. */
     boolean cardShown(){
         return getVisibility()==VISIBLE && !intro && !guide && (paused || finish>1.4f && level!=LevelPlan.LAST);
@@ -392,6 +399,10 @@ final class GameView extends View {
         float dt=last==0?0:Math.min(.055f,(now-last)*1e-9f);
         last=now;
         if(!paused && !intro) update(dt);
+        if(!failed && retryVisible()){
+            failed=true;
+            Cloud.levelEnd(level,false,shots);
+        }
         if(cardShown()!=cardWas){
             cardWas=!cardWas;
             if(activity.ads!=null) post(activity.ads::place);
@@ -426,7 +437,7 @@ final class GameView extends View {
         }
         if(retryVisible() && !paused && !guide){
             String[] rows=retryRows();
-            for(int i=0;i<rows.length;i++) button(c,rows[i],retryY(rows,i),i==0?GOLD:WHITE);
+            for(int i=0;i<rows.length;i++) button(c,String.format(rows[i],extraShots()),retryY(rows,i),i==0?GOLD:WHITE);
         }
         if(finish>0 && finish<=1.4f) confetti.draw(c,finish);
         if(intro || guide) guide(c);

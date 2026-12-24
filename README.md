@@ -52,9 +52,25 @@ The lagoon is generated artwork. Text is set in [Fredoka](https://github.com/haf
 ## Ads and Google Play
 
 - **Banner:** on the menus, the pause card and the win card. Never during play.
-- **Between levels:** a full-screen ad after every second win, at least a minute after the last one.
-- **Rewarded:** out of shots, the player can watch an ad for three more or to skip the level. A spent booster can be recharged the same way. These offers show only while an ad is ready.
+- **Between levels:** from level 3, a full-screen ad after every second win, at least a minute after the last one.
+- **Rewarded:** out of shots, the player can watch an ad for more or to skip the level. A spent booster can be recharged the same way. These offers show only while an ad is ready.
 - **App open:** on returning to the game after at least 30 seconds away. Off in a release until its ad unit id is set.
+
+Firebase Remote Config can change these without an update. Values that are missing or invalid fall back to the default.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `banner_menu_enabled` | Boolean | true | Show the banner on menus and cards |
+| `interstitial_enabled` | Boolean | true | Show the ad between levels |
+| `interstitial_first_level` | Number | 3 | First level whose win can show one |
+| `interstitial_every_n_levels` | Number | 2 | Wins between interstitials, at least 1 |
+| `interstitial_min_gap_sec` | Number | 60 | Seconds since the last full-screen ad, at least 30 |
+| `rewarded_enabled` | Boolean | true | Offer rewarded ads |
+| `rewarded_extra_balls` | Number | 3 | Shots a rewarded ad gives, 1 to 10 |
+| `app_open_enabled` | Boolean | true | Show the ad on return |
+| `app_open_away_sec` | Number | 30 | Time away before the app-open ad, at least 10 |
+
+Firebase needs `app/google-services.json`, which stays out of git. Without it the game builds and runs with Firebase off.
 
 Nothing loads until Google's consent form allows it. Google Play's review prompt is requested once, after a win at level 10 or later. Setup for real ad ids, signing and upload is in [store/LISTING.md](store/LISTING.md).
 
@@ -64,13 +80,13 @@ Build the standalone Tower Battery Test with `./gradlew assembleBenchmark`. It u
 
 ```sh
 adb install -r app/build/outputs/apk/benchmark/app-benchmark.apk
-adb shell am start -S -n com.vishwajit.cannonballtowertumble.benchmark/com.vishwajit.cannonballtowertumble.BatteryTrial --ei capacity 4700
+adb shell am start -S -n com.vishwajit.cannontumble.benchmark/com.vishwajit.cannonballtowertumble.BatteryTrial --ei capacity 4700
 ```
 
 Each renderer gets one warm-up shot, then ten 30-second rounds of six shots each. The test sets its own window brightness to 40%, keeps the display on, disables game sound and vibration, and ends if the activity pauses. Leave the phone alone for both runs. No network connection is needed for the test itself. After the results appear, retrieve the data before running another test.
 
 ```sh
-adb exec-out run-as com.vishwajit.cannonballtowertumble.benchmark cat files/trial.csv > trial.csv
+adb exec-out run-as com.vishwajit.cannontumble.benchmark cat files/trial.csv > trial.csv
 python3 benchmark/analyze.py trial.csv --capacity 4700
 ```
 
