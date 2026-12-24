@@ -19,7 +19,7 @@ final class VictoryView extends FrameLayout {
         scene=new ImageView(activity);
         scene.setImageBitmap(art);
         scene.setScaleType(ImageView.ScaleType.FIT_XY);
-        scene.setContentDescription("You beat the game! 100 of 100 levels cleared. Level 101 is outside. The graphics are incredible.");
+        scene.setContentDescription("You beat the game! 1000 of 1000 levels cleared. Level 1001 is outside. The graphics are incredible.");
         addView(scene);
         exit=new Button(activity);
         exit.setContentDescription("Go outside. Exit game");

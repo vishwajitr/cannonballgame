@@ -36,7 +36,7 @@ public class TowerTest {
         assertFalse(lionGap(2.2f).strike(-1.5f,1.5f,5.4f,false));
     }
     @Test public void difficultyAndRotationFollowProgression(){
-        for(int level=1;level<=100;level++){
+        for(int level=1;level<=LevelPlan.LAST;level++){
             LevelPlan plan=new LevelPlan(level);
             assertEquals(level%5==0,plan.hard);
             assertEquals(level%10==5,plan.rotating);

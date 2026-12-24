@@ -12,26 +12,37 @@ public class CampaignTest {
             if(i%10!=0) assertNull(plan.animal);
             else order.add(plan.animal);
         }
+        // The ten portraits come round again every hundred levels.
+        for(int i=10;i<order.size();i++) assertEquals(order.get(i-10),order.get(i));
+        assertEquals(LevelPlan.LAST/10,order.size());
         assertEquals(Arrays.asList(Animal.GIRAFFE,Animal.CAT,Animal.PENGUIN,Animal.RABBIT,
-                Animal.FROG,Animal.PANDA,Animal.OWL,Animal.ELEPHANT,Animal.TIGER,Animal.LION),order);
+                Animal.FROG,Animal.PANDA,Animal.OWL,Animal.ELEPHANT,Animal.TIGER,Animal.LION),order.subList(0,10));
     }
     @Test public void onlyClearingCurrentLevelUnlocksAnother(){
         int saved=1;
-        for(int current=1;current<=100;current++){
-            for(int level=1;level<=100;level++)
+        for(int current=1;current<=LevelPlan.LAST;current++){
+            for(int level=1;level<=LevelPlan.LAST;level++)
                 assertEquals(level<=current,LevelPlan.canPlay(saved,level));
             if(current>1) assertEquals(saved,LevelPlan.afterWin(saved,current-1));
             saved=LevelPlan.afterWin(saved,current);
         }
-        assertFalse(LevelPlan.canPlay(saved,101));
+        assertFalse(LevelPlan.canPlay(saved,LevelPlan.LAST+1));
     }
-    @Test public void noLevel101(){
-        assertEquals(100,LevelPlan.LAST);
-        assertEquals(100,LevelPlan.afterWin(99,99));
-        assertEquals(100,LevelPlan.afterWin(100,100));
-        assertEquals(100,LevelPlan.afterWin(100,10));
-        assertEquals(100,LevelPlan.clamp(128));
-        assertThrows(IllegalArgumentException.class,()->new Tower(101));
+    @Test public void campaignEndsAt1000(){
+        assertEquals(1000,LevelPlan.LAST);
+        assertEquals(1000,LevelPlan.afterWin(999,999));
+        assertEquals(1000,LevelPlan.afterWin(1000,1000));
+        assertEquals(1000,LevelPlan.afterWin(1000,10));
+        assertEquals(1000,LevelPlan.clamp(1280));
+        assertThrows(IllegalArgumentException.class,()->new Tower(1001));
+    }
+    @Test public void pickerGrowsInStages(){
+        assertEquals(100,LevelPlan.stageEnd(1));
+        assertEquals(100,LevelPlan.stageEnd(100));
+        assertEquals(600,LevelPlan.stageEnd(LevelPlan.afterWin(100,100)));
+        assertEquals(600,LevelPlan.stageEnd(600));
+        assertEquals(1000,LevelPlan.stageEnd(LevelPlan.afterWin(600,600)));
+        assertEquals(1000,LevelPlan.stageEnd(1000));
     }
     @Test public void noFloatingOrUnstableAnimalPieces(){
         GameRenderer.Frame frame=new GameRenderer.Frame();

@@ -130,7 +130,7 @@ enum Animal {
     }
 
     static Animal at(int level){
-        return level%10==0?values()[level/10-1]:null;
+        return level%10==0?values()[(level/10-1)%values().length]:null;
     }
 
     static final int DEPTH=2;

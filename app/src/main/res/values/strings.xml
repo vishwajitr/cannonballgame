@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Cannon Ball Tower Tumble</string>
+    <string name="brand">VihaGames</string>
+    <string name="brand_credit">by VihaGames</string>
 </resources>

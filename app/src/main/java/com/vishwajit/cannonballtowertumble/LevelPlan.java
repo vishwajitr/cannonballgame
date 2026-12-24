@@ -7,7 +7,9 @@ import javax.vecmath.Vector3f;
 
 /** Shuffle without replacement within each 20-level set. The seed keeps retries fair. */
 final class LevelPlan {
-    static final int LAST=100;
+    static final int LAST=1000;
+    /** Clearing 100 opens the next 500 levels; clearing 600 opens the rest. */
+    static int stageEnd(int saved){return saved<=100?100:saved<=600?600:LAST;}
     static int clamp(int level){return Math.max(1,Math.min(level,LAST));}
     static boolean canPlay(int saved,int requested){return requested>=1 && requested<=clamp(saved);}
     static int afterWin(int saved,int won){return clamp(Math.max(saved,won+1));}

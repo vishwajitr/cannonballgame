@@ -10,3 +10,6 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# The Ads SDK's WorkManager creates its Room database by reflection. Without this the release build crashes at launch.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

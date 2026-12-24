@@ -23,9 +23,9 @@ final class HomeView extends FrameLayout {
         this.launch=launch;
         art=BitmapFactory.decodeResource(getResources(),R.drawable.home);
         setWillNotDraw(false);
-        play=new MenuButton(context,0);
-        levels=new MenuButton(context,1);
-        settings=new MenuButton(context,2);
+        play=new MenuButton(context,game.font,0);
+        levels=new MenuButton(context,game.font,1);
+        settings=new MenuButton(context,game.font,2);
         addView(play);
         addView(levels);
         addView(settings);
@@ -48,6 +48,12 @@ final class HomeView extends FrameLayout {
         float w=Math.min(width,height*.56f);
         bounds.set((width-w)/2,0,(width+w)/2,height);
         c.drawBitmap(art,null,bounds,paint);
+        // Publisher credit in the clear sky just under the logo.
+        c.save();
+        c.translate(width/2,height*.192f);
+        c.scale(w/400f,w/400f);
+        game.title(c,getResources().getString(R.string.brand_credit),0,0,21,Color.WHITE);
+        c.restore();
     }
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
         int w=r-l,h=b-t;
@@ -82,10 +88,10 @@ final class HomeView extends FrameLayout {
     }
     private TextView label(boolean button){
         TextView v=button?new Button(getContext()):new TextView(getContext());
-        v.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));
+        v.setTypeface(game.font);
         v.setGravity(Gravity.CENTER);
         v.setTextColor(Color.WHITE);
-        v.setTextSize(button?18:30);
+        v.setTextSize(button?22:38);
         v.setAllCaps(false);
         if(button){
             style(v,false,32);
@@ -112,8 +118,8 @@ final class HomeView extends FrameLayout {
             list.setHorizontalSpacing(dp(6));
             list.setVerticalSpacing(dp(5));
             list.setAdapter(new BaseAdapter(){
-                public int getCount(){return LevelPlan.LAST;}
-                @Override public boolean areAllItemsEnabled(){return unlocked==LevelPlan.LAST;}
+                public int getCount(){return LevelPlan.stageEnd(unlocked);}
+                @Override public boolean areAllItemsEnabled(){return unlocked==LevelPlan.LAST;} // Cells past the unlocked one stay disabled.
                 @Override public boolean isEnabled(int i){return LevelPlan.canPlay(unlocked,i+1);}
                 public Object getItem(int i){return i+1;}
                 public long getItemId(int i){return i+1;}
@@ -126,7 +132,7 @@ final class HomeView extends FrameLayout {
                     cell.setContentDescription((locked?"Level "+(i+1)+", locked":"Play level "+(i+1))+(hard?", hard":""));
                     cell.setEnabled(!locked);
                     cell.setCompoundDrawablesWithIntrinsicBounds(0,locked?R.drawable.level_lock:0,0,0);
-                    cell.setTextSize(locked?14:18);
+                    cell.setTextSize(locked?16:21);
                     cell.setPadding(0,locked?dp(9):0,0,locked?dp(6):0);
                     if(locked){
                         GradientDrawable disabled=new GradientDrawable();
@@ -163,7 +169,20 @@ final class HomeView extends FrameLayout {
                 column.addView(toggle,-1,dp(58));
                 column.addView(new Space(getContext()),-1,dp(14));
             }
+            Ads ads=((MainActivity)getContext()).ads;
+            if(ads!=null && ads.privacyOptionsRequired()){
+                TextView privacy=label(true);
+                privacy.setText("Ad privacy");
+                privacy.setOnClickListener(v->ads.showPrivacyOptions());
+                column.addView(privacy,-1,dp(58));
+            }
             column.addView(new Space(getContext()),new LinearLayout.LayoutParams(-1,0,1));
+        }
+        if(!grid){
+            TextView about=label(false);
+            about.setTextSize(18);
+            about.setText(getResources().getString(R.string.brand)+"  ·  v"+BuildConfig.VERSION_NAME);
+            column.addView(about,-1,dp(32));
         }
         TextView back=label(true);
         back.setText("Back");
@@ -183,7 +202,7 @@ final class HomeView extends FrameLayout {
         final LinearGradient fill;
         @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
         final String[] names={"PLAY","LEVELS","SETTINGS"};
-        MenuButton(Context context,int kind){
+        MenuButton(Context context,Typeface font,int kind){
             super(context);
             this.kind=kind;
             setFocusable(true);
@@ -194,7 +213,7 @@ final class HomeView extends FrameLayout {
                     new int[]{0xff56d7ff,0xff0088ff,0xff0259df,0xff0035aa},
                     new float[]{0,.16f,.72f,1},Shader.TileMode.CLAMP);
             setContentDescription(names[kind]);
-            p.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));
+            p.setTypeface(font);
             p.setTextAlign(Paint.Align.CENTER);
             triangle.moveTo(56,24);triangle.lineTo(56,60);triangle.quadTo(56,68,64,64);
             triangle.lineTo(97,46);triangle.quadTo(103,42,97,38);
@@ -225,11 +244,11 @@ final class HomeView extends FrameLayout {
             if(gold){
                 p.setColor(0xff04245d);
                 c.drawPath(triangle,p);
-                word(c,"PLAY",187,31,44,0xff05245d);
-                word(c,"LEVEL "+level,187,65,23,0xff05245d);
+                word(c,"PLAY",187,31,49,0xff05245d);
+                word(c,"LEVEL "+level,187,66,25,0xff05245d);
             }else{
-                word(c,names[kind],165,36,kind==1?34:30,0xff003285);
-                word(c,names[kind],165,33,kind==1?34:30,Color.WHITE);
+                word(c,names[kind],165,36,kind==1?38:34,0xff003285);
+                word(c,names[kind],165,33,kind==1?38:34,Color.WHITE);
                 p.setColor(Color.WHITE);
                 if(kind==1){
                     for(int x=49;x<=68;x+=19) for(int y=16;y<=35;y+=19)

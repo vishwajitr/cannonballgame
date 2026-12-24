@@ -1,6 +1,6 @@
 # Cannon Ball 3D · Tower Tumble
 
-An offline Android game for Android 10 and newer. Open this directory in Android Studio and run the app module, or install the debug APK on a device.
+An Android game for Android 10 and newer. It plays offline; a connection is used only for ads and the Play review prompt. Open this directory in Android Studio and run the app module, or install the debug APK on a device.
 
 ## Home screen
 
@@ -29,7 +29,7 @@ A brief card appears the first time you encounter a new block or a rotating plat
 
 ## Towers and rotation
 
-The campaign ends at 100. LevelPlan shuffles ordinary towers and rotating challenges using a repeatable seed. Every fifth level has a star. Each tenth level has a hand-built animal silhouette and its own shot budget, colours and special materials. In order, the animals are giraffe, cat, penguin, rabbit, frog, panda, owl, elephant, tiger and crowned lion. Their identities are hidden in the level picker. The first completed run through level 100 leaves all 100 levels unlocked. After the lion falls, the Go outside button exits the game. Reopening the app still allows replays.
+The campaign has 1000 levels, opened in stages: clearing level 100 opens the next 500 and clearing 600 opens the rest. LevelPlan shuffles ordinary towers and rotating challenges using a repeatable seed. Every fifth level has a star. Each tenth level has a hand-built animal silhouette and its own shot budget, colours and special materials. In order, the animals are giraffe, cat, penguin, rabbit, frog, panda, owl, elephant, tiger and crowned lion. Their identities are hidden in the level picker. The ten animals repeat every hundred levels. The first completed run through level 1000 leaves every level unlocked. After the last lion falls, the Go outside button exits the game. Reopening the app still allows replays.
 
 Levels 5, 15, 25 and every tenth level after that turn through 360 degrees. One full turn takes ten seconds. Wait for a clear angle on the front or back, then hold to freeze the platform and release to fire. Turning resumes on release. Shots follow the chosen point on the rotating deck while blocks can still tumble out of the way.
 
@@ -47,7 +47,16 @@ Use the included Gradle wrapper, Android Studio's bundled JDK and Android SDK 37
 
 The APK is in app/build/outputs/apk/debug/. Tower.java handles JBullet rigid bodies and ray picking. GameRenderer.java and GameMesh.java render every level in OpenGL ES 3.0. The shaders in app/src/main/assets/game handle shadows, surface highlights, special block faces and animated lagoon reflections. Scene.java handles camera projection, splashes and the Canvas fallback. All levels request OpenGL ES. Only the separate battery benchmark switches renderers. GameView.java handles touch input, the animated shot, effects and progression. ShotPath.java projects one ballistic arc for aiming, flight and misses. A ray hit at the tap point applies an impulse. Blocks then move under rigid-body physics.
 
-The lagoon is generated artwork. The launcher icon is vector art, the audio is synthesized PCM, and the game draws the remaining objects and interface at runtime.
+The lagoon is generated artwork. Text is set in [Fredoka](https://github.com/hafontia/Fredoka-One) (SIL Open Font License 1.1). The launcher icon is vector art, the audio is synthesized PCM, and the game draws the remaining objects and interface at runtime.
+
+## Ads and Google Play
+
+- **Banner:** on the menus, the pause card and the win card. Never during play.
+- **Between levels:** a full-screen ad after every second win, at least a minute after the last one.
+- **Rewarded:** out of shots, the player can watch an ad for three more or to skip the level. A spent booster can be recharged the same way. These offers show only while an ad is ready.
+- **App open:** on returning to the game after at least 30 seconds away. Off in a release until its ad unit id is set.
+
+Nothing loads until Google's consent form allows it. Google Play's review prompt is requested once, after a win at level 10 or later. Setup for real ad ids, signing and upload is in [store/LISTING.md](store/LISTING.md).
 
 ## Level 7 battery comparison
 

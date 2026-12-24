@@ -12,6 +12,28 @@ public class MainActivity extends ComponentActivity {
     private android.opengl.GLSurfaceView surface;
     private boolean glFailed;
     boolean useGameRenderer(){return true;}
+    boolean useAds(){return true;}
+    Ads ads;
+
+    /** Leave the win card, with an interstitial first when one is ready. */
+    void afterAd(Runnable next){
+        if(ads==null) next.run();
+        else ads.between(()->{
+            if(game.getVisibility()==View.VISIBLE) next.run();
+        });
+    }
+
+    /** Ask for a Play review once per install, after a win. Play may choose to show nothing. */
+    void askForReview(){
+        if(!useAds() || game.prefs.getBoolean("reviewAsked",false)) return;
+        game.prefs.edit().putBoolean("reviewAsked",true).apply();
+        var manager=com.google.android.play.core.review.ReviewManagerFactory.create(this);
+        manager.requestReviewFlow().addOnCompleteListener(this,request->{
+            // Drop a late answer: never cover a level in play.
+            if(request.isSuccessful() && game.finish>0 && game.isShown())
+                manager.launchReviewFlow(this,request.getResult());
+        });
+    }
 
     void useGl(boolean enabled){
         if(!enabled || glFailed){
@@ -48,9 +70,18 @@ public class MainActivity extends ComponentActivity {
     void requestFrame(){
         if(surface!=null) surface.requestRender();
     }
+    @Override protected void onStart(){
+        super.onStart();
+        if(ads!=null) ads.started();
+    }
+    @Override protected void onStop(){
+        super.onStop();
+        if(ads!=null) ads.stopped();
+    }
     @Override protected void onResume(){
         super.onResume();
         if(surface!=null) surface.onResume();
+        if(ads!=null) ads.place();
     }
 
     HomeView home;
@@ -99,10 +130,12 @@ public class MainActivity extends ComponentActivity {
             game.start(level);
             home.setVisibility(View.GONE);
             game.setVisibility(View.VISIBLE);
+            if(ads!=null) ads.place();
         });
         root.addView(game);
         root.addView(home);
         setContentView(root);
+        if(useAds()) ads=new Ads(this,root);
         home.postOnAnimation(()->home.post(this::warmPhysics));
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){
             @Override public void handleOnBackPressed(){
@@ -121,6 +154,7 @@ public class MainActivity extends ComponentActivity {
         game.setVisibility(View.GONE);
         home.refresh();
         home.setVisibility(View.VISIBLE);
+        if(ads!=null) ads.place();
     }
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
@@ -132,11 +166,13 @@ public class MainActivity extends ComponentActivity {
     @Override protected void onPause(){
         super.onPause();
         if(surface!=null) surface.onPause();
+        if(ads!=null) ads.pause();
         if(game.getVisibility()==View.VISIBLE) game.pause();
     }
     @Override protected void onDestroy(){
         stopWarmup();
         game.sound.release();
+        if(ads!=null) ads.destroy();
         super.onDestroy();
     }
 }

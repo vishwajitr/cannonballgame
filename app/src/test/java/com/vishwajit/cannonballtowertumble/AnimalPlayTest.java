@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 
 public class AnimalPlayTest {
     @Test public void matchingRearSupportsWithoutExtraPowerBlocks(){
-        for(int level=10;level<=LevelPlan.LAST;level+=10){
+        for(int level=10;level<=100;level+=10){
             Tower t=new Tower(level);
             assertEquals(Tower.deckHalfDepth(2),t.halfDepth,0);
             assertEquals(0,t.goal%2);
@@ -24,7 +24,7 @@ public class AnimalPlayTest {
     // Reproduce one winning route per portrait with standard balls only.
     // GiraffeCheckTest covers level 10. A direct gold hit earns a shot in play.
     @Test public void reachableWithinShotBudget(){
-        for(int level=20;level<=LevelPlan.LAST;level+=10){
+        for(int level=20;level<=100;level+=10){
             Tower tower=new Tower(level);
             boolean frog=Animal.at(level)==Animal.FROG;
             for(int i=0;i<tower.shotLimit && tower.down<tower.goal;i++){

@@ -64,6 +64,7 @@ public final class BatteryTrial extends MainActivity {
     }
     private String name(){return phase==0?"Canvas":"OpenGL ES";}
     @Override boolean useGameRenderer(){return phase==1;}
+    @Override boolean useAds(){return false;} // Ads would skew the readings.
     private void reset(){
         game.random.setSeed(71);
         game.start(7);

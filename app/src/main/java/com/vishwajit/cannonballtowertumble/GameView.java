@@ -14,6 +14,7 @@ final class GameView extends View {
     final Scene scene=new Scene();
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     final Bitmap sea;
+    final Typeface font;
     final SharedPreferences prefs;
     final SoundPool sound=new SoundPool.Builder().setMaxStreams(6)
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()).build();
@@ -41,7 +42,8 @@ final class GameView extends View {
         this.home=home;
         sea=BitmapFactory.decodeResource(getResources(),R.drawable.lagoon);
         p.setTextAlign(Paint.Align.CENTER);
-        p.setTypeface(Typeface.create("sans-serif-black",Typeface.NORMAL));
+        font=new Typeface.Builder(context.getAssets(),"fredoka.ttf").setFontVariationSettings("'wght' 700").build();
+        p.setTypeface(font);
         prefs=context.getSharedPreferences("game",0);
         vibration=prefs.getBoolean("vibration",true);
         muted=prefs.getBoolean("muted",false);
@@ -111,8 +113,11 @@ final class GameView extends View {
             if(finish>0){
                 if(level==LevelPlan.LAST) return true;
                 if(finish>1.4f && Math.abs(x-200)<114){
-                    if(Math.abs(y-h/2-20)<26) start(level+1);
-                    else if(Math.abs(y-h/2-82)<26) home.run();
+                    if(Math.abs(y-h/2-20)<26) {
+                        int next=level+1;
+                        activity.afterAd(()->start(next));
+                    }
+                    else if(Math.abs(y-h/2-82)<26) activity.afterAd(home);
                 }
                 return true;
             }
@@ -142,8 +147,20 @@ final class GameView extends View {
                 return true;
             }
             if(retryVisible() && Math.abs(x-200)<111){
-                if(Math.abs(y-h/2)<27){start(level);return true;}
-                if(Math.abs(y-h/2-62)<27){home.run();return true;}
+                String[] rows=retryRows();
+                for(int i=0;i<rows.length;i++){
+                    if(Math.abs(y-retryY(rows,i))>=27) continue;
+                    switch(rows[i]){
+                        case MORE_SHOTS: watch(()->tower.shotLimit+=3);break;
+                        case SKIP: watch(()->{
+                            prefs.edit().putInt("level",LevelPlan.afterWin(prefs.getInt("level",1),level)).apply();
+                            start(level+1);
+                        });break;
+                        case RETRY: start(level);break;
+                        case HOME: home.run();break;
+                    }
+                    return true;
+                }
             }
             if(level>=5 && Math.abs(x-330)<23 && Math.abs(y-100)<22){
                 pause();
@@ -153,8 +170,13 @@ final class GameView extends View {
             if(x<84 && y<100){ pause();return true; }
             if(shots>=tower.shotLimit || flight>0 || y<110) return true;
             if(y>h-145){
-                if(x<112 && game>=readyGame[1]) mode=mode==1?0:1;
-                if(x>288 && game>=readyGame[2]) mode=mode==2?0:2;
+                int id=x<112?1:x>288?2:0;
+                if(id!=0 && game>=readyGame[id]) mode=mode==id?0:id;
+                else if(id!=0 && adReady()) watch(()->{
+                    readyGame[id]=game;
+                    prefs.edit().putInt(id==1?"bombGame":"tripleGame",game).apply();
+                    mode=id;
+                });
                 return true;
             }
             aiming=true;
@@ -197,6 +219,24 @@ final class GameView extends View {
         }
     }
     final ArrayList<Miss> misses=new ArrayList<>();
+    private static final String MORE_SHOTS="Watch ad: +3 shots",SKIP="Watch ad: skip level",RETRY="Try again",HOME="Home";
+    private boolean adReady(){return activity.ads!=null && activity.ads.rewardedReady();}
+    private String[] retryRows(){
+        if(!adReady()) return new String[]{RETRY,HOME};
+        if(level==LevelPlan.LAST) return new String[]{MORE_SHOTS,RETRY,HOME};
+        return new String[]{MORE_SHOTS,RETRY,SKIP,HOME};
+    }
+    private float retryY(String[] rows,int i){return h/2+(i-(rows.length-2)*.5f)*62;}
+    /** Play a rewarded ad and grant only if it was earned. Opening the ad pauses the game, so resume after it. */
+    private void watch(Runnable grant){
+        activity.ads.reward(earned->{
+            if(getVisibility()!=VISIBLE) return;
+            paused=false;
+            last=0;
+            if(earned) grant.run();
+            invalidate();
+        });
+    }
     boolean retryVisible(){
         return finish==0 && tower.canRetry(shots,flight);
     }
@@ -326,8 +366,10 @@ final class GameView extends View {
                     .putInt("gameNumber",game+1);
             if(level==LevelPlan.LAST) progress.putBoolean("completed",true);
             progress.apply();
+            if(activity.ads!=null) activity.ads.wins++;
             play(win,.8f,1);
             confetti.launch(h);
+            if(level>=10 && level<LevelPlan.LAST) postDelayed(activity::askForReview,1500);
         }
         for(int i=sparks.size()-1;i>=0;i--){
             Spark s=sparks.get(i);
@@ -339,12 +381,21 @@ final class GameView extends View {
     private boolean turning(){
         return tower.rotating && !aiming && finish==0 && !retryVisible();
     }
+    private boolean cardWas;
+    /** The pause or win card is up: its buttons are mid-screen and nothing at the bottom can be tapped. */
+    boolean cardShown(){
+        return getVisibility()==VISIBLE && !intro && !guide && (paused || finish>1.4f && level!=LevelPlan.LAST);
+    }
     @Override protected void onDraw(Canvas c){
         drawnFrames++;
         long now=System.nanoTime();
         float dt=last==0?0:Math.min(.055f,(now-last)*1e-9f);
         last=now;
         if(!paused && !intro) update(dt);
+        if(cardShown()!=cardWas){
+            cardWas=!cardWas;
+            if(activity.ads!=null) post(activity.ads::place);
+        }
         p.setFilterBitmap(true);
         float sx=shake>0?(random.nextFloat()-.5f)*shake:0;
         float sy=shake>0?(random.nextFloat()-.5f)*shake:0;
@@ -374,8 +425,8 @@ final class GameView extends View {
             c.restore();
         }
         if(retryVisible() && !paused && !guide){
-            button(c,"Try again",h/2,GOLD);
-            button(c,"Home",h/2+62,WHITE);
+            String[] rows=retryRows();
+            for(int i=0;i<rows.length;i++) button(c,rows[i],retryY(rows,i),i==0?GOLD:WHITE);
         }
         if(finish>0 && finish<=1.4f) confetti.draw(c,finish);
         if(intro || guide) guide(c);
@@ -398,6 +449,16 @@ final class GameView extends View {
     void text(Canvas c,String value,float x,float y,float size,int color){
         p.setColor(color);p.setTextSize(size);
         c.drawText(value,x,y-(p.ascent()+p.descent())/2,p);
+    }
+    /** Lettering like the logo: a dark outline with a small drop below it. */
+    void title(Canvas c,String value,float x,float y,float size,int color){
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setStrokeWidth(size*.24f);
+        text(c,value,x,y+size*.09f,size,NAVY);
+        text(c,value,x,y,size,NAVY);
+        p.setStyle(Paint.Style.FILL);
+        text(c,value,x,y,size,color);
     }
     void ball(Canvas c,float x,float y,float r){
         dot(c,x,y,r+1,0xff09183a);
@@ -427,41 +488,41 @@ final class GameView extends View {
         }
         if(!available && mode!=id) c.restore();
         String label=id==1?"BOMB":"TRIPLE";
-        if(!available) label=remaining==1?"NEXT GAME":"IN "+remaining+" GAMES";
-        text(c,label,x,y+53,14,NAVY);text(c,label,x,y+51,14,WHITE);
+        if(!available && adReady()) label="WATCH AD";
+        else if(!available) label=remaining==1?"NEXT GAME":"IN "+remaining+" GAMES";
+        title(c,label,x,y+52,15,WHITE);
     }
     void hud(Canvas c){
         dot(c,43,60,24,0x55122467);
         dot(c,43,57,24,WHITE);
         dot(c,43,57,21,0xff2355aa);
         for(int x:new int[]{37,49}) box(c,x,57,6,18,2,WHITE);
-        text(c,"LEVEL "+level,200,58,29,0xff164498);
-        text(c,"LEVEL "+level,200,55,29,WHITE);
+        title(c,"LEVEL "+level,200,54,33,WHITE);
         if(tower.hard){
             box(c,200,130,108,26,13,0xffa12637);
-            text(c,"★  HARD",200,130,15,GOLD);
+            text(c,"★  HARD",200,130,16,GOLD);
         }
-        if(bonusTime>0) text(c,"+1",357,94,18,GOLD);
+        if(bonusTime>0) title(c,"+1",364,96,21,GOLD);
         box(c,200,95,206,26,14,0xff164082);
         float amount=Math.min(1,(float)tower.down/tower.goal);
         if(amount>0) box(c,101+99*amount,95,198*amount,18,10,0xff13bd91);
-        text(c,Math.min(tower.down,tower.goal)+" / "+tower.goal,200,95,15,WHITE);
+        text(c,Math.min(tower.down,tower.goal)+" / "+tower.goal,200,95,17,WHITE);
         box(c,344,57,76,36,19,0xaa123879);
         ball(c,326,57,11);
-        text(c,""+(tower.shotLimit-shots),359,57,18,shots+1>=tower.shotLimit?GOLD:WHITE);
+        text(c,""+(tower.shotLimit-shots),359,57,21,shots+1>=tower.shotLimit?GOLD:WHITE);
         power(c,1,61);power(c,2,339);
         if(level>=5){
             dot(c,330,100,16,0xff164082);
-            text(c,"?",330,100,20,WHITE);
+            text(c,"?",330,100,23,WHITE);
         }
         if(tower.rotating && shots==0 && !intro && !aiming && mode==0){
             box(c,200,h-197,260,38,19,0xe4123766);
-            text(c,"Hold to stop the turn and aim",200,h-197,15,WHITE);
+            text(c,"Hold to stop the turn and aim",200,h-197,17,WHITE);
         }
         if(mode!=0 && !aiming && flight<=0){
             String hint=mode==1?"Bomb ready":"Triple shot ready";
             box(c,200,h-172,194,35,18,0xc0123766);
-            text(c,hint,200,h-172,17,WHITE);
+            text(c,hint,200,h-172,19,WHITE);
         }
     }
     private final Cannon cannon=new Cannon();
@@ -494,9 +555,18 @@ final class GameView extends View {
         }
     }
     void button(Canvas c,String label,float y,int color){
-        box(c,200,y+4,222,50,25,NAVY);
-        box(c,200,y,222,50,25,color);
-        text(c,label,200,y,19,NAVY);
+        // Same candy look as the home screen: gold for the main action, blue for the rest.
+        boolean gold=color==GOLD;
+        box(c,200,y+5,226,52,26,NAVY);
+        box(c,200,y,226,52,26,gold?0xfffff08a:WHITE);
+        p.setShader(new LinearGradient(0,y-24,0,y+24,gold?
+                new int[]{0xffffe83a,0xffffc814,0xffffa30c}:new int[]{0xff3fb4ff,0xff0a72ee,0xff0246bd},
+                null,Shader.TileMode.CLAMP));
+        box(c,200,y,220,46,23,NAVY); // The shader supplies the colour.
+        p.setShader(null);
+        box(c,200,y-18,176,3,1.5f,0xa0ffffff);
+        if(gold) text(c,label,200,y,23,NAVY);
+        else title(c,label,200,y,22,WHITE);
     }
     private int guideRows(){
         return intro?discoveries.size()+(newRotation?1:0):Math.min(level/5,Material.values().length-1)+(tower.rotating?1:0);
@@ -508,14 +578,14 @@ final class GameView extends View {
         box(c,200,y,352,height,29,WHITE);
         box(c,200,y,344,height-8,25,0xff1b51ac);
         String title=!intro?"BLOCK GUIDE":newRotation?"NEW THIS LEVEL":guideRows()==1?"NEW BLOCK":"NEW BLOCKS";
-        text(c,title,200,y-height/2+39,25,GOLD);
+        title(c,title,200,y-height/2+40,29,GOLD);
         float row=y-height/2+101;
         for(Material m:Material.values()){
             if(m==Material.NORMAL || (intro?!discoveries.contains(m):level<m.debut())) continue;
             scene.finish.icon(c,m,67,row,45);
             p.setTextAlign(Paint.Align.LEFT);
-            text(c,m.title,101,row-12,18,GOLD);
-            text(c,m.tip,101,row+10,14,WHITE);
+            text(c,m.title,101,row-12,21,GOLD);
+            text(c,m.tip,101,row+11,16,WHITE);
             p.setTextAlign(Paint.Align.CENTER);
             row+=64;
         }
@@ -523,8 +593,8 @@ final class GameView extends View {
             dot(c,67,row,23,NAVY);
             text(c,"↻",67,row,30,GOLD);
             p.setTextAlign(Paint.Align.LEFT);
-            text(c,"360° turn",101,row-12,18,GOLD);
-            text(c,"Hold to aim at either side.",101,row+10,14,WHITE);
+            text(c,"360° turn",101,row-12,21,GOLD);
+            text(c,"Hold to aim at either side.",101,row+11,16,WHITE);
             p.setTextAlign(Paint.Align.CENTER);
         }
         button(c,intro?"Got it":"Resume",guideButtonY(),GOLD);
@@ -536,14 +606,16 @@ final class GameView extends View {
         box(c,200,y,300,paused?366:284,29,WHITE);
         box(c,200,y,292,paused?358:276,25,0xff1b51ac);
         if(paused){
-            text(c,"PAUSED",200,y-125,30,WHITE);
+            title(c,"PAUSED",200,y-125,36,WHITE);
             button(c,"Resume",y-55,GOLD);
             button(c,"Restart level",y+7,WHITE);
             button(c,muted?"Sound off":"Sound on",y+69,WHITE);
             button(c,"Home",y+131,WHITE);
         }else{
-            text(c,"ALL CLEAR!",200,y-92,29,GOLD);
-            text(c,"Level "+level+"   •   "+shots+(shots==1?" shot":" shots"),200,y-48,18,WHITE);
+            title(c,"ALL CLEAR!",200,y-92,38,GOLD);
+            int opened=LevelPlan.stageEnd(level+1)-level;
+            if(LevelPlan.stageEnd(level)==level) title(c,opened+" NEW LEVELS!",200,y-45,24,WHITE);
+            else text(c,"Level "+level+"   •   "+shots+(shots==1?" shot":" shots"),200,y-45,21,WHITE);
             button(c,"Next level",y+20,GOLD);
             button(c,"Home",y+82,WHITE);
         }
