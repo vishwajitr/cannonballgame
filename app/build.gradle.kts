@@ -45,8 +45,8 @@ android {
         applicationId = "com.vishwajit.cannontumble" // Fixed by the Play and Firebase apps; the code package keeps its older name.
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         manifestPlaceholders["crashReports"] = "false"
         manifestPlaceholders["admobAppId"] = testAds.getValue("APP_ID")

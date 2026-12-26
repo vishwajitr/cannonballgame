@@ -141,6 +141,19 @@ enum Animal {
         buildRow(tower,level,ROW_Z);
     }
 
+    /** The same ten animals return every hundred levels, each time in another coat. */
+    private static final String COATS="PAVGRLOYWBN",EYES="wiogwwaewwd";
+    private char coat(char tile,int level){
+        int round=(level-1)/100;
+        if(round==0) return tile;
+        String used=String.join("",rows),free="";
+        for(char c:COATS.toCharArray()) if(used.indexOf(c)<0) free+=c;
+        char fresh=free.charAt((round-1+ordinal())%free.length());
+        if(tile==beam) return fresh;
+        int own=COATS.indexOf(beam);
+        return tile==EYES.charAt(own)?EYES.charAt(COATS.indexOf(fresh)):tile;
+    }
+
     private void buildRow(Tower tower,int level,float z){
         for(int i=rows.length-1;i>=0;i--){
             String row=rows[i];
@@ -160,7 +173,7 @@ enum Animal {
                     case 'J': block.setMaterial(Material.SPRING);break;
                     case '$': block.setMaterial(Material.GOLD);break;
                     default:
-                        block.tile=width>1?beam:tile;
+                        block.tile=coat(width>1?beam:tile,level);
                         if(this==GIRAFFE && i==1) block.tile='r';
                         if(this==ELEPHANT && width==7) block.tile='k';
                 }

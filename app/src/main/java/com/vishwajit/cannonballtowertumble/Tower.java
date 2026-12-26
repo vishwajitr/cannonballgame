@@ -83,13 +83,13 @@ final class Tower {
         int[][] heights={{5,4,6,7,6,4,5},{7,6,0,0,0,6,7},{2,4,6,8,6,4,2},
                 {6,0,5,0,5,0,6},{4,4,0,7,0,4,4},{7,0,0,0,0,0,7},
                 {3,6,0,0,0,6,3},{6,0,6,0,6,0,6}};
-        int depth=plan.animal!=null?Animal.DEPTH:(pattern==0?1:2);
+        int depth=plan.animal!=null?Animal.DEPTH:(plan.rows==null && pattern==0?1:2);
         halfDepth=deckHalfDepth(depth);
         body(new BoxShape(new Vector3f(HALF_WIDTH,.38f,halfDepth)),0,0,-.38f,0);
         if(plan.animal!=null){
             plan.animal.build(this,level);
         }else{
-            if(pattern>=8) Blueprint.build(this,plan,depth);
+            if(plan.rows!=null || pattern>=8) Blueprint.build(this,plan,depth);
             else classic(level,pattern,extra,heights,depth);
             plan.decorate(blocks);
         }
@@ -137,11 +137,11 @@ final class Tower {
     private void column(int x,float z,int bottom,int height,int level){
         for(int j=0;j<height;j++) block(x,bottom+j,z,1,level);
     }
-    Block block(int x,int y,float z,int width,int level){
+    Block block(int x,int y,float z,int width,int tint){
         float mass=(float)Math.sqrt(width);
         RigidBody b=body(new BoxShape(new Vector3f(width*.5f-.008f,.5f,.5f)),
                 mass,x,y+.5f,z);
-        Block block=new Block(b,width,(y+level-1)%6);
+        Block block=new Block(b,width,(y+tint-1)%6);
         b.setUserPointer(block);
         blocks.add(block);
         return block;

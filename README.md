@@ -53,7 +53,7 @@ The lagoon is generated artwork. Text is set in [Fredoka](https://github.com/haf
 
 - **Banner:** on the menus, the pause card and the win card. Never during play.
 - **Between levels:** from level 3, a full-screen ad after every second win, at least a minute after the last one.
-- **Rewarded:** out of shots, the player can watch an ad for more or to skip the level. A spent booster can be recharged the same way. These offers show only while an ad is ready.
+- **Rewarded:** out of shots, the player can watch an ad for more or to skip the level. A spent booster can be recharged the same way. The win card offers a bomb, a triple shot and extra shots for the next level, one ad each. These offers show only while an ad is ready.
 - **App open:** on returning to the game after at least 30 seconds away. Off in a release until its ad unit id is set.
 
 Firebase Remote Config can change these without an update. Values that are missing or invalid fall back to the default.

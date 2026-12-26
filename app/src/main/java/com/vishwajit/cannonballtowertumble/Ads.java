@@ -57,8 +57,9 @@ final class Ads {
     }
     private void refresh(){
         if(!consent.canRequestAds()) return;
-        Cloud.consentSettled(consent.getPrivacyOptionsRequirementStatus()!=
-                ConsentInformation.PrivacyOptionsRequirementStatus.NOT_REQUIRED);
+        Cloud.consentSettled(consent.getConsentStatus()!=ConsentInformation.ConsentStatus.NOT_REQUIRED,
+                consent.getPrivacyOptionsRequirementStatus()!=
+                        ConsentInformation.PrivacyOptionsRequirementStatus.NOT_REQUIRED);
         if(initialising) return;
         initialising=true;
         MobileAds.setRequestConfiguration(new RequestConfiguration.Builder()

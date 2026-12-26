@@ -31,14 +31,16 @@ final class Cloud {
     /**
      * Consent is settled, so Analytics may start. The manifest denies every consent type by default.
      * Where consent law applies, only the player's answer in Google's form (UMP) can lift that.
+     * US states only give a right to opt out of ad uses, so players there are counted but nothing more.
      */
-    static void consentSettled(boolean formRequired){
+    static void consentSettled(boolean formRequired,boolean canOptOut){
         if(analytics==null) return;
+        ConsentStatus ads=canOptOut?ConsentStatus.DENIED:ConsentStatus.GRANTED;
         if(!formRequired) analytics.setConsent(Map.of(
                 ConsentType.ANALYTICS_STORAGE,ConsentStatus.GRANTED,
-                ConsentType.AD_STORAGE,ConsentStatus.GRANTED,
-                ConsentType.AD_USER_DATA,ConsentStatus.GRANTED,
-                ConsentType.AD_PERSONALIZATION,ConsentStatus.GRANTED));
+                ConsentType.AD_STORAGE,ads,
+                ConsentType.AD_USER_DATA,ads,
+                ConsentType.AD_PERSONALIZATION,ads));
         analytics.setAnalyticsCollectionEnabled(true);
     }
     static void levelStart(int level){

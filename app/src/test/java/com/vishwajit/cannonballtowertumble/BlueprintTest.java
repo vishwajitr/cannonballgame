@@ -20,6 +20,31 @@ public class BlueprintTest {
         assertTrue(shapes.size()>=20);
     }
 
+    @Test public void laterLevelsKeepChanging(){
+        Map<String,Integer> seen=new HashMap<>();
+        for(int level=LevelPlan.HAND_MADE+1;level<=LevelPlan.LAST;level++){
+            LevelPlan plan=new LevelPlan(level);
+            if(plan.animal!=null) continue;
+            Integer before=seen.put(String.join("/",plan.rows),level);
+            assertTrue(before+" returns at "+level,before==null || level-before>100);
+        }
+        assertTrue("Only "+seen.size()+" shapes",seen.size()>=790);
+    }
+    @Test public void returningAnimalsWearANewCoat(){
+        for(int level=10;level<=100;level+=10){
+            Set<String> coats=new HashSet<>();
+            for(int l=level;l<=600;l+=100){
+                StringBuilder tiles=new StringBuilder();
+                for(Tower.Block b:new Tower(l).blocks){
+                    tiles.append(b.tile);
+                    if(b.tile!=0) Portrait.color(b.tile);
+                }
+                coats.add(tiles.toString());
+            }
+            assertEquals("level "+level,6,coats.size());
+        }
+    }
+
     @Test public void strikeRotatedSupport(){
         for(float time:new float[]{1.1f,8.9f}){
             Tower t=new Tower(5);

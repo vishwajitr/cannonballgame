@@ -17,6 +17,8 @@ final class LevelPlan {
     final int layout,level;
     final boolean hard,rotating,mirror;
     final Random random;
+    /** Generated structure, or null for the hand-made layouts and the animals. */
+    final String[] rows;
 
     LevelPlan(int level){
         if(level!=clamp(level)) throw new IllegalArgumentException("Invalid level "+level);
@@ -39,10 +41,28 @@ final class LevelPlan {
         layout=pool[hard?slot/5:slot-slot/5];
         random=new Random(321757L*level);
         mirror=random.nextBoolean();
+        rows=level>HAND_MADE && animal==null?Blueprint.design(random):null;
+    }
+    static final int HAND_MADE=100;
+
+    /** Row stripes on hand-made towers; generated ones take turns with other patterns. */
+    int tint(int x,int y,int width){
+        if(rows==null) return level;
+        int plain=level+60-y;
+        switch(level%7){
+            case 0: return level+Math.abs(x);
+            case 1: return level+x+3;
+            case 2: return plain+(x+y&1)*3;
+            case 3: return plain+x+3;
+            case 4: return plain+(width>1?2:0);
+            case 5: return plain+y/2;
+            default: return level;
+        }
     }
 
     int allowance(){
         if(animal!=null) return animal.shots;
+        if(rows!=null) return 11;
         // Wider bases need more cleanup shots even at the same intended difficulty.
         int[] standard={9,13,13,11,12,9,12,12,13,12,12,10,9,10,9,9,11,9,10,11};
         return standard[layout]-(hard?2:0);

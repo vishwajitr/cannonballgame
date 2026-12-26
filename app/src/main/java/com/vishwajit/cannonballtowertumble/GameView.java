@@ -32,6 +32,11 @@ final class GameView extends View {
     long drawnFrames;
     int level,shots,mode,game;
     final int[] readyGame=new int[3];
+    /** Boosters won from ads, used once the regular one is spent. Index 1 bomb, 2 triple. */
+    private final int[] stock=new int[3];
+    private static final String[] STOCK={"","bombStock","tripleStock"};
+    private boolean offers; // Fixed when the win card opens, so its buttons never move under a finger.
+    private final boolean[] claimed=new boolean[3];
     boolean waterActive,paused,aiming,muted;
 
     final Runnable home;
@@ -63,6 +68,7 @@ final class GameView extends View {
         }
         readyGame[1]=prefs.getInt("bombGame",1);
         readyGame[2]=prefs.getInt("tripleGame",1);
+        for(int id=1;id<3;id++) stock[id]=prefs.getInt(STOCK[id],0);
         level=LevelPlan.clamp(savedLevel);
         if(level!=savedLevel) prefs.edit().putInt("level",level).apply();
     }
@@ -70,6 +76,7 @@ final class GameView extends View {
         level=next;
         activity.useGl(activity.useGameRenderer());
         tower=new Tower(level);
+        tower.shotLimit+=prefs.getInt("bonusShots",0); // Kept through retries, until the level is won.
         guide=false;
         discoveries.clear();
         for(Tower.Block block:tower.blocks){
@@ -115,11 +122,14 @@ final class GameView extends View {
             if(finish>0){
                 if(level==LevelPlan.LAST) return true;
                 if(finish>1.4f && Math.abs(x-200)<114){
-                    if(Math.abs(y-h/2-20)<26) {
+                    if(Math.abs(y-winY(20))<26) {
                         int next=level+1;
                         activity.afterAd(()->start(next));
                     }
-                    else if(Math.abs(y-h/2-82)<26) activity.afterAd(home);
+                    else if(Math.abs(y-winY(82))<26) activity.afterAd(home);
+                }
+                if(finish>1.4f && offers && adReady() && Math.abs(y-offerY())<40){
+                    for(int i=0;i<3;i++) if(!claimed[i] && Math.abs(x-offerX(i))<42) claim(i);
                 }
                 return true;
             }
@@ -176,7 +186,7 @@ final class GameView extends View {
             if(shots>=tower.shotLimit || flight>0 || y<110) return true;
             if(y>h-145){
                 int id=x<112?1:x>288?2:0;
-                if(id!=0 && game>=readyGame[id]) mode=mode==id?0:id;
+                if(id!=0 && has(id)) mode=mode==id?0:id;
                 else if(id!=0 && adReady()) watch(()->{
                     readyGame[id]=game;
                     prefs.edit().putInt(id==1?"bombGame":"tripleGame",game).apply();
@@ -197,8 +207,10 @@ final class GameView extends View {
                     flight=ShotPath.FLIGHT;
                     launch();
                     if(mode!=0){
-                        readyGame[mode]=game+3;
-                        prefs.edit().putInt(mode==1?"bombGame":"tripleGame",readyGame[mode]).apply();
+                        if(game>=readyGame[mode]){
+                            readyGame[mode]=game+3;
+                            prefs.edit().putInt(mode==1?"bombGame":"tripleGame",readyGame[mode]).apply();
+                        }else prefs.edit().putInt(STOCK[mode],--stock[mode]).apply();
                     }
                     play(fire,.82f,mode==1?.75f:1);
                     if(vibration) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -227,6 +239,18 @@ final class GameView extends View {
     private static final String MORE_SHOTS="Watch ad: +%d shots",SKIP="Watch ad: skip level",RETRY="Try again",HOME="Home";
     private boolean adReady(){return activity.ads!=null && activity.ads.rewardedReady();}
     private static int extraShots(){return (int)Math.min(10,Cloud.number("rewarded_extra_balls",3,1));}
+    private boolean has(int id){return game>=readyGame[id] || stock[id]>0;}
+    private float winY(float offset){return h/2+offset+(offers?48:0);}
+    private float offerY(){return h/2-13;}
+    private static float offerX(int i){return 200+(i-1)*92;}
+    /** Rewards on the win card: a bomb, a triple shot, or extra shots in the next level. Each once per win. */
+    private void claim(int i){
+        watch(()->{
+            claimed[i]=true;
+            if(i<2) prefs.edit().putInt(STOCK[i+1],++stock[i+1]).apply();
+            else prefs.edit().putInt("bonusShots",extraShots()).apply();
+        });
+    }
     private String[] retryRows(){
         if(!adReady()) return new String[]{RETRY,HOME};
         if(level==LevelPlan.LAST) return new String[]{MORE_SHOTS,RETRY,HOME};
@@ -369,7 +393,8 @@ final class GameView extends View {
             aiming=false;
             SharedPreferences.Editor progress=prefs.edit()
                     .putInt("level",LevelPlan.afterWin(prefs.getInt("level",1),level))
-                    .putInt("gameNumber",game+1);
+                    .putInt("gameNumber",game+1)
+                    .remove("bonusShots");
             if(level==LevelPlan.LAST) progress.putBoolean("completed",true);
             progress.apply();
             Cloud.levelEnd(level,true,shots);
@@ -405,6 +430,10 @@ final class GameView extends View {
         }
         if(cardShown()!=cardWas){
             cardWas=!cardWas;
+            if(cardWas && finish>0){
+                offers=adReady();
+                Arrays.fill(claimed,false);
+            }
             if(activity.ads!=null) post(activity.ads::place);
         }
         p.setFilterBitmap(true);
@@ -481,13 +510,27 @@ final class GameView extends View {
     }
     void power(Canvas c,int id,float x){
         int remaining=readyGame[id]-game;
-        boolean available=remaining<=0;
+        boolean available=has(id);
+        int count=stock[id]+(remaining<=0?1:0);
         float y=h-87;
         if(!available && mode!=id) c.saveLayerAlpha(x-50,y-50,x+50,y+65,120);
         dot(c,x,y+4,35,NAVY);
         dot(c,x,y,35,mode==id?GOLD:WHITE);
         dot(c,x,y,32,mode==id?0xffff8223:0xff2465d2);
         dot(c,x,y+2,29,mode==id?0xffffab20:0xff408efa);
+        booster(c,id,x,y);
+        if(!available && mode!=id) c.restore();
+        if(count>1){
+            dot(c,x+27,y-27,13,WHITE);
+            dot(c,x+27,y-27,11,0xffe0263c);
+            text(c,""+count,x+27,y-27,15,WHITE);
+        }
+        String label=id==1?"BOMB":"TRIPLE";
+        if(!available && adReady()) label="WATCH AD";
+        else if(!available) label=remaining==1?"NEXT GAME":"IN "+remaining+" GAMES";
+        title(c,label,x,y+52,15,WHITE);
+    }
+    private void booster(Canvas c,int id,float x,float y){
         if(id==1){
             box(c,x,y-14,9,15,2,0xff632b37);
             for(int i=0;i<4;i++){
@@ -497,11 +540,23 @@ final class GameView extends View {
         }else{
             ball(c,x-11,y+9,10);ball(c,x+11,y+9,10);ball(c,x,y-10,10);
         }
-        if(!available && mode!=id) c.restore();
-        String label=id==1?"BOMB":"TRIPLE";
-        if(!available && adReady()) label="WATCH AD";
-        else if(!available) label=remaining==1?"NEXT GAME":"IN "+remaining+" GAMES";
-        title(c,label,x,y+52,15,WHITE);
+    }
+    private void offer(Canvas c,int i){
+        float x=offerX(i),y=offerY();
+        boolean open=!claimed[i] && adReady();
+        if(!open && !claimed[i]) c.saveLayerAlpha(x-45,y-45,x+45,y+48,120); // The next ad is still loading.
+        box(c,x,y+3,84,80,16,NAVY);
+        box(c,x,y,84,80,16,claimed[i]?0xff13bd91:WHITE);
+        box(c,x,y,78,74,13,claimed[i]?0xff0f8f70:0xff408efa);
+        if(i<2){
+            c.save();c.scale(.72f,.72f,x,y-17);booster(c,i+1,x,y-14);c.restore();
+        }else{
+            ball(c,x-15,y-14,12);
+            text(c,"+"+extraShots(),x+15,y-14,23,WHITE);
+        }
+        text(c,i==0?"Bomb":i==1?"Triple":"Shots",x,y+11,15,WHITE);
+        text(c,claimed[i]?"Added":"Watch ad",x,y+27,14,claimed[i]?WHITE:GOLD);
+        if(!open && !claimed[i]) c.restore();
     }
     void hud(Canvas c){
         dot(c,43,60,24,0x55122467);
@@ -614,8 +669,9 @@ final class GameView extends View {
         c.drawColor(0x85082048);
         if(!paused) confetti.draw(c,finish);
         float y=h/2;
-        box(c,200,y,300,paused?366:284,29,WHITE);
-        box(c,200,y,292,paused?358:276,25,0xff1b51ac);
+        boolean tall=!paused && offers;
+        box(c,200,y,300,paused?366:tall?380:284,29,WHITE);
+        box(c,200,y,292,paused?358:tall?372:276,25,0xff1b51ac);
         if(paused){
             title(c,"PAUSED",200,y-125,36,WHITE);
             button(c,"Resume",y-55,GOLD);
@@ -623,12 +679,17 @@ final class GameView extends View {
             button(c,muted?"Sound off":"Sound on",y+69,WHITE);
             button(c,"Home",y+131,WHITE);
         }else{
-            title(c,"ALL CLEAR!",200,y-92,38,GOLD);
+            float top=tall?y-48:y;
+            title(c,"ALL CLEAR!",200,top-92,38,GOLD);
             int opened=LevelPlan.stageEnd(level+1)-level;
-            if(LevelPlan.stageEnd(level)==level) title(c,opened+" NEW LEVELS!",200,y-45,24,WHITE);
-            else text(c,"Level "+level+"   •   "+shots+(shots==1?" shot":" shots"),200,y-45,21,WHITE);
-            button(c,"Next level",y+20,GOLD);
-            button(c,"Home",y+82,WHITE);
+            if(LevelPlan.stageEnd(level)==level) title(c,opened+" NEW LEVELS!",200,top-45,24,WHITE);
+            else text(c,"Level "+level+"   •   "+shots+(shots==1?" shot":" shots"),200,top-45,21,WHITE);
+            if(tall){
+                text(c,"Get a boost for the next level",200,y-67,17,GOLD);
+                for(int i=0;i<3;i++) offer(c,i);
+            }
+            button(c,"Next level",winY(20),GOLD);
+            button(c,"Home",winY(82),WHITE);
         }
     }
 }
